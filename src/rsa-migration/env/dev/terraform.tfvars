@@ -2,7 +2,7 @@
 env_short          = "d"
 env                = "dev"
 prefix             = "dvopla"
-domain             = "core"
+domain             = "rsa"
 location           = "northeurope"
 location_short     = "neu"
 location_ita       = "italynorth"
