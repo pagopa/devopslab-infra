@@ -41,9 +41,13 @@ hostnames = {
   aca         = null
 }
 
-# Application Gateway: single HTTPS listener in mixed TLS 1.2+1.3 mode ("mixed") or TLS 1.3-only ("tls13").
+# Application Gateway: single HTTPS listener TLS mode applied to both gateway ssl_policy and ssl_profile:
+# - "legacy_custom": Custom TLSv1_2 + 2 RSA ECDHE-GCM ciphers (current production baseline, no TLS 1.3)
+# - "custom_v2": CustomV2 TLSv1_2 + 2 RSA ECDHE-GCM ciphers + automatic TLS 1.3
+# - "mixed": Predefined AppGwSslPolicy20220101S (TLS 1.2 RSA/ECDSA ECDHE-GCM + TLS 1.3)
+# - "tls13": CustomV2 TLSv1_3-only
 # Keep manage_app_gateway_dns = false while src/core owns the api.devopslab.pagopa.it A record.
-app_gateway_tls_mode   = "mixed"
+app_gateway_tls_mode   = "custom_v2"
 manage_app_gateway_dns = false
 
 # Wave 1 (default: enabled)

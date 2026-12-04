@@ -2,7 +2,7 @@
 
 This Terraform root deploys a small Azure TLS comparison environment in `italynorth` reusing the existing certificates stored in Key Vault `dvopla-d-itn-core-kv` (`devopslab.pagopa.it` DNS zone). It uses the official `hashicorp/azurerm` provider and standalone AzureRM resources; it does not use Terraform modules or non-HashiCorp providers.
 
-The mandatory Wave 1 baseline deploys a single mixed-TLS Application Gateway endpoint (`app_gateway_tls_mode = "mixed"`, toggleable to `"tls13"`) and Azure Front Door on the zone apex. Waves 2–4 add API Management, application hosting, and PaaS probes. Product resources, including their identities, Key Vault policies, APIs, custom domains, and DNS records, are gated by their product flags.
+The mandatory Wave 1 baseline deploys a single Application Gateway HTTPS endpoint (`app_gateway_tls_mode` supports `"legacy_custom"`, `"custom_v2"`, `"mixed"`, and `"tls13"`; configured as `"custom_v2"` in `env/dev/terraform.tfvars`) and Azure Front Door on the zone apex. Waves 2–4 add API Management, application hosting, and PaaS probes. Product resources, including their identities, Key Vault policies, APIs, custom domains, and DNS records, are gated by their product flags.
 
 ## Files by technology
 
@@ -45,7 +45,7 @@ For example, set `enable_front_door = false` to disable Front Door and its assoc
 1. Install Terraform and Azure CLI, authenticate with `az login`, and select an identity with permission to deploy the resources and manage the shared Key Vault/DNS zone.
 2. Create the remote-state container `rsa-migration` in storage account `dvopladstinfraterraform` in resource group `io-infra-rg` before initializing the `dev` backend. The backend configuration is in `env/dev/backend.tfvars`.
 3. Confirm the required service certificates exist in Key Vault `dvopla-d-itn-core-kv` before enabling any custom-domain product:
-   - Application Gateway: `api-devopslab-pagopa-it` (`api.devopslab.pagopa.it`, single listener with `app_gateway_tls_mode = "mixed"` by default; set `manage_app_gateway_dns = false` while `src/core` owns the `api` DNS A record, and test via `--resolve api.devopslab.pagopa.it:443:<app_gateway_public_ip>`).
+   - Application Gateway: `api-devopslab-pagopa-it` (`api.devopslab.pagopa.it`, single listener with gateway-level `ssl_policy` and `ssl_profile` aligned via `app_gateway_tls_mode` — `"legacy_custom"`, `"custom_v2"`, `"mixed"`, or `"tls13"`; set `manage_app_gateway_dns = false` while `src/core` owns the `api` DNS A record, and test via `--resolve api.devopslab.pagopa.it:443:<app_gateway_public_ip>`).
    - Azure Front Door: `devopslab-pagopa-it` (`devopslab.pagopa.it` apex via Azure DNS Alias `A` record `@` and `TXT` `_dnsauth`).
    - API Management (Wave 2): `api-internal-devopslab-pagopa-it` (`api.internal.devopslab.pagopa.it` via public `CNAME` `api.internal`).
    - App Service and Container Apps (Wave 3): `certificates.app`/`hostnames.app` and `certificates.aca`/`hostnames.aca` default to `null`, so both services deploy immediately on their native Azure HTTPS endpoints (`*.azurewebsites.net` and `*.azurecontainerapps.io`) without requiring extra certificates.

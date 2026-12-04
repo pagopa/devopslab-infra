@@ -155,13 +155,13 @@ variable "hostnames" {
 }
 
 variable "app_gateway_tls_mode" {
-  description = "TLS policy mode for the single Application Gateway HTTPS listener: 'mixed' (TLS 1.2 modern + TLS 1.3 via AppGwSslPolicy20220101S) or 'tls13' (TLS 1.3-only via CustomV2)."
+  description = "TLS policy mode for the Application Gateway (applied to both gateway-level ssl_policy and ssl_profile): 'legacy_custom' (Custom TLSv1_2 + 2 RSA ECDHE-GCM ciphers, no TLS 1.3), 'custom_v2' (CustomV2 TLSv1_2 + 2 RSA ECDHE-GCM ciphers + automatic TLS 1.3), 'mixed' (Predefined AppGwSslPolicy20220101S: TLS 1.2 RSA/ECDSA + TLS 1.3), or 'tls13' (CustomV2 TLSv1_3-only)."
   type        = string
   default     = "mixed"
 
   validation {
-    condition     = contains(["mixed", "tls13"], var.app_gateway_tls_mode)
-    error_message = "app_gateway_tls_mode must be either \"mixed\" or \"tls13\"."
+    condition     = contains(["legacy_custom", "custom_v2", "mixed", "tls13"], var.app_gateway_tls_mode)
+    error_message = "app_gateway_tls_mode must be one of \"legacy_custom\", \"custom_v2\", \"mixed\", or \"tls13\"."
   }
 }
 

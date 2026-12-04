@@ -25,6 +25,40 @@ locals {
 
   app_gateway_dns_record_name = var.hostnames.app_gateway == var.dns_zone_name ? "@" : trimsuffix(var.hostnames.app_gateway, ".${var.dns_zone_name}")
 
+  app_gateway_rsa_gcm_ciphers = [
+    "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+    "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+  ]
+
+  app_gateway_ssl_policies = {
+    legacy_custom = {
+      policy_type          = "Custom"
+      policy_name          = null
+      min_protocol_version = "TLSv1_2"
+      cipher_suites        = local.app_gateway_rsa_gcm_ciphers
+    }
+    custom_v2 = {
+      policy_type          = "CustomV2"
+      policy_name          = null
+      min_protocol_version = "TLSv1_2"
+      cipher_suites        = local.app_gateway_rsa_gcm_ciphers
+    }
+    mixed = {
+      policy_type          = "Predefined"
+      policy_name          = "AppGwSslPolicy20220101S"
+      min_protocol_version = null
+      cipher_suites        = null
+    }
+    tls13 = {
+      policy_type          = "CustomV2"
+      policy_name          = null
+      min_protocol_version = "TLSv1_3"
+      cipher_suites        = null
+    }
+  }
+
+  app_gateway_ssl_policy = local.app_gateway_ssl_policies[var.app_gateway_tls_mode]
+
   cdn_is_apex             = var.hostnames.cdn == var.dns_zone_name
   cdn_dns_record_name     = local.cdn_is_apex ? "@" : trimsuffix(var.hostnames.cdn, ".${var.dns_zone_name}")
   cdn_dnsauth_record_name = local.cdn_is_apex ? "_dnsauth" : "_dnsauth.${local.cdn_dns_record_name}"

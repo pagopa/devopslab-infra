@@ -218,13 +218,21 @@ resource "azurerm_application_gateway" "this" {
     key_vault_secret_id = data.azurerm_key_vault_certificate.app_gateway[0].versionless_secret_id
   }
 
+  ssl_policy {
+    policy_type          = local.app_gateway_ssl_policy.policy_type
+    policy_name          = local.app_gateway_ssl_policy.policy_name
+    min_protocol_version = local.app_gateway_ssl_policy.min_protocol_version
+    cipher_suites        = local.app_gateway_ssl_policy.cipher_suites
+  }
+
   ssl_profile {
     name = "ssl-app-gateway"
 
     ssl_policy {
-      policy_type          = var.app_gateway_tls_mode == "tls13" ? "CustomV2" : "Predefined"
-      policy_name          = var.app_gateway_tls_mode == "mixed" ? "AppGwSslPolicy20220101S" : null
-      min_protocol_version = var.app_gateway_tls_mode == "tls13" ? "TLSv1_3" : null
+      policy_type          = local.app_gateway_ssl_policy.policy_type
+      policy_name          = local.app_gateway_ssl_policy.policy_name
+      min_protocol_version = local.app_gateway_ssl_policy.min_protocol_version
+      cipher_suites        = local.app_gateway_ssl_policy.cipher_suites
     }
   }
 
