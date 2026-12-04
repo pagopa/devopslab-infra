@@ -22,14 +22,17 @@ resource "azurerm_dns_cname_record" "public_healthy" {
 # 🅰️ DNS A records
 #
 
-# application gateway records
-# api.*.userregistry.pagopa.it
+data "azurerm_public_ip" "rsa_app_gateway" {
+  name                = "${local.project_ita}-rsa-agw-pip"
+  resource_group_name = "${local.project_ita}-rsa-rg"
+}
+
 resource "azurerm_dns_a_record" "api_devopslab_pagopa_it" {
   name                = "api"
   zone_name           = azurerm_dns_zone.public.name
   resource_group_name = local.vnet_ita_resource_group_name
   ttl                 = var.dns_default_ttl_sec
-  records             = [azurerm_public_ip.appgateway_public_ip.ip_address]
+  records             = [data.azurerm_public_ip.rsa_app_gateway.ip_address]
 
   tags = var.tags
 }
