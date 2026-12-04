@@ -155,3 +155,139 @@ Set `tls12` and `tls13` to `accept` or `reject` for each endpoint and scenario. 
 Each asserted check sends a `GET` with exactly one TLS version (TLS 1.2 or TLS 1.3). It verifies the certificate and hostname, and does not follow redirects. The report shows the requested and negotiated versions separately from the HTTP status. Only an explicit peer protocol-version alert counts as a rejection; DNS, timeouts, certificate failures and ambiguous handshake errors are inconclusive. `health: true` also requires HTTP `2xx` for an accepted version. Other HTTP statuses are reported but not asserted. The additional handshake-only Static RSA (`kRSA` on TLS 1.2) posture probe is informational and does not change the exit code.
 
 The report omits query strings and arbitrary headers (only `Strict-Transport-Security` is inspected for HSTS reporting). To include a body excerpt, set `preview: true` only on a trusted health endpoint known to return no sensitive data. It enables up to 160 bytes of a successful, uncompressed text or JSON response. Exit codes: `0` all checks matched, `1` at least one check failed or was inconclusive, `2` invalid configuration or setup error.
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | ~> 4.81.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [azurerm_api_management.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management) | resource |
+| [azurerm_api_management_api.app_passthrough](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_api) | resource |
+| [azurerm_api_management_api.health](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_api) | resource |
+| [azurerm_api_management_api_operation.app_passthrough_health](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_api_operation) | resource |
+| [azurerm_api_management_api_operation.health_get](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_api_operation) | resource |
+| [azurerm_api_management_api_policy.health_mock](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_api_policy) | resource |
+| [azurerm_api_management_custom_domain.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/api_management_custom_domain) | resource |
+| [azurerm_app_service_certificate.app](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/app_service_certificate) | resource |
+| [azurerm_app_service_certificate_binding.app](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/app_service_certificate_binding) | resource |
+| [azurerm_app_service_custom_hostname_binding.app](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/app_service_custom_hostname_binding) | resource |
+| [azurerm_application_gateway.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/application_gateway) | resource |
+| [azurerm_cdn_frontdoor_custom_domain.cdn](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_custom_domain) | resource |
+| [azurerm_cdn_frontdoor_endpoint.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_endpoint) | resource |
+| [azurerm_cdn_frontdoor_origin.static](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_origin) | resource |
+| [azurerm_cdn_frontdoor_origin_group.static](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_origin_group) | resource |
+| [azurerm_cdn_frontdoor_profile.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_profile) | resource |
+| [azurerm_cdn_frontdoor_route.static](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_route) | resource |
+| [azurerm_cdn_frontdoor_secret.cdn](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_secret) | resource |
+| [azurerm_container_app.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app) | resource |
+| [azurerm_container_app_custom_domain.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_custom_domain) | resource |
+| [azurerm_container_app_environment.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment) | resource |
+| [azurerm_container_app_environment_certificate.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app_environment_certificate) | resource |
+| [azurerm_dns_a_record.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_a_record) | resource |
+| [azurerm_dns_a_record.cdn_apex](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_a_record) | resource |
+| [azurerm_dns_cname_record.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_cname_record) | resource |
+| [azurerm_dns_cname_record.apim](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_cname_record) | resource |
+| [azurerm_dns_cname_record.app](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_cname_record) | resource |
+| [azurerm_dns_cname_record.cdn](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_cname_record) | resource |
+| [azurerm_dns_txt_record.aca_verification](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_txt_record) | resource |
+| [azurerm_dns_txt_record.app_verification](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dns_txt_record) | resource |
+| [azurerm_eventhub.probe](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/eventhub) | resource |
+| [azurerm_eventhub_namespace.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/eventhub_namespace) | resource |
+| [azurerm_key_vault_access_policy.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_key_vault_access_policy.apim](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_key_vault_access_policy.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_key_vault_access_policy.app_service](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_key_vault_access_policy.front_door](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_key_vault_access_policy.front_door_managed_identity](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/key_vault_access_policy) | resource |
+| [azurerm_linux_web_app.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/linux_web_app) | resource |
+| [azurerm_log_analytics_workspace.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_workspace) | resource |
+| [azurerm_public_ip.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/public_ip) | resource |
+| [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) | resource |
+| [azurerm_service_plan.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/service_plan) | resource |
+| [azurerm_servicebus_namespace.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/servicebus_namespace) | resource |
+| [azurerm_servicebus_queue.probe](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/servicebus_queue) | resource |
+| [azurerm_storage_account.public](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_account) | resource |
+| [azurerm_storage_account.static](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_account) | resource |
+| [azurerm_storage_account_static_website.static](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_account_static_website) | resource |
+| [azurerm_storage_blob.index](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_blob) | resource |
+| [azurerm_storage_container.public_probe](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/storage_container) | resource |
+| [azurerm_subnet.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/subnet) | resource |
+| [azurerm_user_assigned_identity.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) | resource |
+| [azurerm_user_assigned_identity.apim](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) | resource |
+| [azurerm_user_assigned_identity.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/user_assigned_identity) | resource |
+| [azurerm_virtual_network.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/virtual_network) | resource |
+| [azurerm_client_config.current](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/client_config) | data source |
+| [azurerm_dns_zone.public](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/dns_zone) | data source |
+| [azurerm_key_vault.core](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault) | data source |
+| [azurerm_key_vault_certificate.aca](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault_certificate) | data source |
+| [azurerm_key_vault_certificate.apim](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault_certificate) | data source |
+| [azurerm_key_vault_certificate.app](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault_certificate) | data source |
+| [azurerm_key_vault_certificate.app_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault_certificate) | data source |
+| [azurerm_key_vault_certificate.cdn](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault_certificate) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_apim_publisher_email"></a> [apim\_publisher\_email](#input\_apim\_publisher\_email) | Publisher email for the API Management service. | `string` | `"cloud-strategy@pagopa.it"` | no |
+| <a name="input_apim_publisher_name"></a> [apim\_publisher\_name](#input\_apim\_publisher\_name) | Publisher name for the API Management service. | `string` | `"PagoPA DevOpsLab"` | no |
+| <a name="input_app_gateway_subnet_prefixes"></a> [app\_gateway\_subnet\_prefixes](#input\_app\_gateway\_subnet\_prefixes) | Address prefixes for the dedicated Application Gateway subnet. | `list(string)` | <pre>[<br/>  "10.70.1.0/24"<br/>]</pre> | no |
+| <a name="input_app_gateway_tls_mode"></a> [app\_gateway\_tls\_mode](#input\_app\_gateway\_tls\_mode) | TLS policy mode for the Application Gateway (applied to both gateway-level ssl\_policy and ssl\_profile): 'legacy\_custom' (Custom TLSv1\_2 + 2 RSA ECDHE-GCM ciphers, no TLS 1.3), 'custom\_v2' (CustomV2 TLSv1\_2 + 2 RSA ECDHE-GCM ciphers + automatic TLS 1.3), 'mixed' (Predefined AppGwSslPolicy20220101S: TLS 1.2 RSA/ECDSA + TLS 1.3), or 'tls13' (CustomV2 TLSv1\_3-only). | `string` | `"mixed"` | no |
+| <a name="input_app_service_service_principal_object_id"></a> [app\_service\_service\_principal\_object\_id](#input\_app\_service\_service\_principal\_object\_id) | Microsoft Azure App Service service principal object ID used for Key Vault certificate access. | `string` | `"bb319217-f6ab-45d9-833d-555ef1173316"` | no |
+| <a name="input_certificates"></a> [certificates](#input\_certificates) | Key Vault certificate names for each custom-domain product. Set app or aca to null to use only native Azure HTTPS endpoints. | <pre>object({<br/>    app_gateway = string<br/>    cdn         = string<br/>    apim        = string<br/>    app         = optional(string)<br/>    aca         = optional(string)<br/>  })</pre> | <pre>{<br/>  "aca": null,<br/>  "apim": "api-internal-devopslab-pagopa-it",<br/>  "app": null,<br/>  "app_gateway": "api-devopslab-pagopa-it",<br/>  "cdn": "devopslab-pagopa-it"<br/>}</pre> | no |
+| <a name="input_dns_zone_name"></a> [dns\_zone\_name](#input\_dns\_zone\_name) | Name of the existing public DNS zone. | `string` | `"devopslab.pagopa.it"` | no |
+| <a name="input_dns_zone_resource_group_name"></a> [dns\_zone\_resource\_group\_name](#input\_dns\_zone\_resource\_group\_name) | Resource group containing the existing public DNS zone. | `string` | `"dvopla-d-itn-vnet-rg"` | no |
+| <a name="input_domain"></a> [domain](#input\_domain) | PoC domain name used in resource names and public DNS records. | `string` | `"rsa"` | no |
+| <a name="input_enable_apim"></a> [enable\_apim](#input\_enable\_apim) | Enable APIM routing through the Application Gateway. | `bool` | `false` | no |
+| <a name="input_enable_app_gateway"></a> [enable\_app\_gateway](#input\_enable\_app\_gateway) | Create the Wave 1 Application Gateway and its network dependencies. | `bool` | `true` | no |
+| <a name="input_enable_app_service"></a> [enable\_app\_service](#input\_enable\_app\_service) | Enable App Service routing through the Application Gateway. | `bool` | `false` | no |
+| <a name="input_enable_container_apps"></a> [enable\_container\_apps](#input\_enable\_container\_apps) | Enable Container Apps routing through the Application Gateway. | `bool` | `false` | no |
+| <a name="input_enable_eventhub"></a> [enable\_eventhub](#input\_enable\_eventhub) | Enable the Wave 4 Event Hubs product. | `bool` | `false` | no |
+| <a name="input_enable_front_door"></a> [enable\_front\_door](#input\_enable\_front\_door) | Create the Wave 1 Front Door endpoint and static origin. | `bool` | `true` | no |
+| <a name="input_enable_servicebus"></a> [enable\_servicebus](#input\_enable\_servicebus) | Enable the Wave 4 Service Bus product. | `bool` | `false` | no |
+| <a name="input_enable_storage_public"></a> [enable\_storage\_public](#input\_enable\_storage\_public) | Enable the Wave 4 public storage product. | `bool` | `false` | no |
+| <a name="input_env"></a> [env](#input\_env) | Environment name. | `string` | `"dev"` | no |
+| <a name="input_env_short"></a> [env\_short](#input\_env\_short) | Short environment name used in resource names. | `string` | `"d"` | no |
+| <a name="input_front_door_service_principal_object_id"></a> [front\_door\_service\_principal\_object\_id](#input\_front\_door\_service\_principal\_object\_id) | Microsoft Azure Front Door service principal object ID used for Key Vault certificate access. | `string` | `"f3b3f72f-4770-47a5-8c1e-aa298003be12"` | no |
+| <a name="input_hostnames"></a> [hostnames](#input\_hostnames) | Custom hostnames matching the certificates stored in Key Vault. Set app or aca to null to skip custom domain configuration. | <pre>object({<br/>    app_gateway = string<br/>    cdn         = string<br/>    apim        = string<br/>    app         = optional(string)<br/>    aca         = optional(string)<br/>  })</pre> | <pre>{<br/>  "aca": null,<br/>  "apim": "api.internal.devopslab.pagopa.it",<br/>  "app": null,<br/>  "app_gateway": "api.devopslab.pagopa.it",<br/>  "cdn": "devopslab.pagopa.it"<br/>}</pre> | no |
+| <a name="input_key_vault_name"></a> [key\_vault\_name](#input\_key\_vault\_name) | Name of the existing Key Vault containing the PoC certificates. | `string` | `"dvopla-d-itn-core-kv"` | no |
+| <a name="input_key_vault_resource_group_name"></a> [key\_vault\_resource\_group\_name](#input\_key\_vault\_resource\_group\_name) | Resource group containing the existing Key Vault. | `string` | `"dvopla-d-itn-sec-rg"` | no |
+| <a name="input_location"></a> [location](#input\_location) | Azure region for regional resources. | `string` | `"italynorth"` | no |
+| <a name="input_location_short"></a> [location\_short](#input\_location\_short) | Short Azure region name used in resource names. | `string` | `"itn"` | no |
+| <a name="input_manage_app_gateway_dns"></a> [manage\_app\_gateway\_dns](#input\_manage\_app\_gateway\_dns) | Manage the public DNS A record for the Application Gateway hostname. Keep false when reusing api.devopslab.pagopa.it while src/core owns that record. | `bool` | `false` | no |
+| <a name="input_mock_container_image"></a> [mock\_container\_image](#input\_mock\_container\_image) | Image used by the mock application backends. | `string` | `"pagopa/devops-app-status:v2.1.0"` | no |
+| <a name="input_mock_container_port"></a> [mock\_container\_port](#input\_mock\_container\_port) | Listening port exposed by the mock application container. | `number` | `8080` | no |
+| <a name="input_mock_container_registry_url"></a> [mock\_container\_registry\_url](#input\_mock\_container\_registry\_url) | Registry URL for the mock container image. | `string` | `"https://ghcr.io"` | no |
+| <a name="input_prefix"></a> [prefix](#input\_prefix) | Resource naming prefix. | `string` | `"dvopla"` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Additional tags merged with the common resource tags. | `map(string)` | `{}` | no |
+| <a name="input_vnet_address_space"></a> [vnet\_address\_space](#input\_vnet\_address\_space) | Address space for the App Gateway virtual network. | `list(string)` | <pre>[<br/>  "10.70.0.0/16"<br/>]</pre> | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_apim_endpoints"></a> [apim\_endpoints](#output\_apim\_endpoints) | API Management gateway, custom domain, and mock health endpoint. |
+| <a name="output_app_gateway_endpoints"></a> [app\_gateway\_endpoints](#output\_app\_gateway\_endpoints) | Application Gateway HTTPS endpoint and active TLS mode, when Application Gateway is enabled. |
+| <a name="output_app_gateway_public_ip"></a> [app\_gateway\_public\_ip](#output\_app\_gateway\_public\_ip) | Application Gateway public IPv4 address, when Application Gateway is enabled. |
+| <a name="output_app_service_endpoints"></a> [app\_service\_endpoints](#output\_app\_service\_endpoints) | App Service native hostname, optional custom domain, and health endpoint. |
+| <a name="output_container_app_endpoints"></a> [container\_app\_endpoints](#output\_container\_app\_endpoints) | Container Apps native hostname, optional custom domain, and health endpoint. |
+| <a name="output_enabled_products"></a> [enabled\_products](#output\_enabled\_products) | Names of products enabled by the current configuration. |
+| <a name="output_eventhub_hostname"></a> [eventhub\_hostname](#output\_eventhub\_hostname) | Event Hubs namespace hostname, when Event Hubs is enabled. |
+| <a name="output_front_door_endpoints"></a> [front\_door\_endpoints](#output\_front\_door\_endpoints) | Front Door native and custom-domain endpoints, when Front Door is enabled. |
+| <a name="output_key_vault_uri"></a> [key\_vault\_uri](#output\_key\_vault\_uri) | URI of the shared Key Vault used for service certificates. |
+| <a name="output_resource_group_name"></a> [resource\_group\_name](#output\_resource\_group\_name) | Resource group containing the RSA migration proof of concept resources. |
+| <a name="output_servicebus_hostname"></a> [servicebus\_hostname](#output\_servicebus\_hostname) | Service Bus namespace hostname, when Service Bus is enabled. |
+| <a name="output_static_website_host"></a> [static\_website\_host](#output\_static\_website\_host) | Primary static website hostname, when the shared static storage account is enabled. |
+| <a name="output_storage_public_blob_endpoint"></a> [storage\_public\_blob\_endpoint](#output\_storage\_public\_blob\_endpoint) | Blob service endpoint for the private probe container in the public-network-enabled account. |
+<!-- END_TF_DOCS -->
