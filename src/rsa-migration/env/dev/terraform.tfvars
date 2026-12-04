@@ -62,6 +62,6 @@ enable_app_service    = false
 enable_container_apps = false
 
 # Wave 4 (default: disabled)
-enable_storage_public = false
+enable_storage_public = true
 enable_eventhub       = false
 enable_servicebus     = false
