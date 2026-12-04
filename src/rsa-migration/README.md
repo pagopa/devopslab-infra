@@ -46,10 +46,10 @@ For example, set `enable_front_door = false` to disable Front Door and its assoc
 2. Create the remote-state container `rsa-migration` in storage account `dvopladstinfraterraform` in resource group `io-infra-rg` before initializing the `dev` backend. The backend configuration is in `env/dev/backend.tfvars`.
 3. Confirm the required service certificates exist in Key Vault `dvopla-d-itn-core-kv` before enabling any custom-domain product:
    - Application Gateway: `api-devopslab-pagopa-it` (`api.devopslab.pagopa.it`, single listener with gateway-level `ssl_policy` and `ssl_profile` aligned via `app_gateway_tls_mode` — `"legacy_custom"`, `"custom_v2"`, `"mixed"`, or `"tls13"`; set `manage_app_gateway_dns = false` while `src/core` owns the `api` DNS A record, and test via `--resolve api.devopslab.pagopa.it:443:<app_gateway_public_ip>`).
-   - Azure Front Door: `devopslab-pagopa-it` (`devopslab.pagopa.it` apex via Azure DNS Alias `A` record `@` and `TXT` `_dnsauth`).
+   - Azure Front Door: `devopslab-pagopa-it` (`devopslab.pagopa.it` apex via Azure DNS Alias `A` record `@`). Front Door validates ownership through the customer certificate when its CN or SAN matches the hostname, so Terraform does not create a `_dnsauth` TXT record.
    - API Management (Wave 2): `api-internal-devopslab-pagopa-it` (`api.internal.devopslab.pagopa.it` via public `CNAME` `api.internal`).
    - App Service and Container Apps (Wave 3): `certificates.app`/`hostnames.app` and `certificates.aca`/`hostnames.aca` default to `null`, so both services deploy immediately on their native Azure HTTPS endpoints (`*.azurewebsites.net` and `*.azurecontainerapps.io`) without requiring extra certificates.
-   The Azure identity used for the deployment must be able to manage access policies on `dvopla-d-itn-core-kv`. Front Door and App Service (when custom domain is enabled) additionally use `front_door_service_principal_object_id` and `app_service_service_principal_object_id` to identify their Microsoft first-party Key Vault reader principals.
+   The Azure identity used for the deployment must be able to manage access policies on `dvopla-d-itn-core-kv`. Front Door uses its system-assigned managed identity to read the certificate secret. Terraform grants that identity `Get` and `List` on Key Vault secrets before creating the Front Door secret. The existing grant for `front_door_service_principal_object_id` remains unchanged; confirm that no other profile uses it before removing it. App Service (when a custom domain is enabled) uses `app_service_service_principal_object_id` for its Microsoft first-party Key Vault reader.
 4. Confirm the public DNS zone `devopslab.pagopa.it` exists and that the deployment identity can create records in it.
 5. Set the mock registry URL, image, port, publisher details, and feature flags in `env/dev/terraform.tfvars`. The mock container image must be reachable by App Service and Container Apps.
 
@@ -72,6 +72,16 @@ terraform apply tfplan
 
 Do not use `-auto-approve` for a production deployment. Keep the plan and its review evidence with the deployment record.
 
+### Enable managed identity on an existing Front Door profile
+
+When the existing profile has no managed identity, AzureRM `4.81.0` does not expose the new principal ID in the plan that enables the identity. Bootstrap the profile in a separate deployment before planning the Key Vault grant and Front Door secret:
+
+1. Create a targeted plan: `./terraform.sh plan dev -out=front-door-identity.tfplan -- -target='azurerm_cdn_frontdoor_profile.this[0]'`.
+2. Verify that the plan only updates the existing profile in place to add its system-assigned identity. Apply the reviewed plan with `terraform apply front-door-identity.tfplan`.
+3. Confirm that Front Door shows a system-assigned identity with a non-empty principal ID. Then run the normal, untargeted workflow above. Review that it adds the managed identity's Key Vault policy and leaves the legacy grant unchanged.
+
+Do not use the targeted workflow for subsequent deployments once the profile has a principal ID.
+
 ## TLS 1.3 provider and service limitations
 
 The configuration reflects the AzureRM `4.81.0` provider/service surface and does not claim that every service can be forced to TLS 1.3:
@@ -83,3 +93,31 @@ The configuration reflects the AzureRM `4.81.0` provider/service surface and doe
 - Container Apps TLS termination is platform-managed; the environment does not expose a configurable TLS minimum version or cipher-suite list.
 
 Use the test matrix and service-specific notes in the [TLS PoC specification](../../.specs/azure-tls-1-3-poc/spec.md) when interpreting results.
+
+## Run the HTTPS TLS checks
+
+From this directory, copy the [example configuration](tests/endpoints.example.json). Keep only endpoints that are deployed. Replace the example URLs using values you already have from the deployment outputs:
+
+| Endpoint | Output field | Path |
+| --- | --- | --- |
+| Application Gateway | `app_gateway_endpoints.endpoint` | `/` |
+| Front Door | `front_door_endpoints.endpoint` and `custom_host` | `/` |
+| API Management | `apim_endpoints.gateway` and `custom_host` | `/api/health` |
+| App Service | `app_service_endpoints.native` and `custom_host` | `/health` |
+| Container Apps | `container_app_endpoints.native` and `custom_host` | `/health` |
+
+Use separate entries for native and custom hostnames. Omit missing or disabled hosts. For Application Gateway, use the test only when the hostname resolves to the intended deployment. If the DNS record still points at another gateway, use the manual `--resolve` check above instead.
+
+```sh
+cp tests/endpoints.example.json tests/endpoints.local.json
+# Edit endpoints.local.json before running the checks.
+./tests/run.sh tests/endpoints.local.json
+```
+
+The Bash wrapper needs Python 3.10 or newer with TLS 1.2 and 1.3 support. It creates and reuses `tests/.venv` without installing packages. The runner does not invoke Terraform, access its state, or change Azure resources.
+
+Set `tls12` and `tls13` to `accept` or `reject` for each endpoint and scenario. For Application Gateway, `legacy_custom` expects 1.2 only, `custom_v2` and `mixed` expect both, and `tls13` expects 1.3 only. Treat the other example expectations as starting points to confirm against the deployment.
+
+Each check sends a `GET` with exactly one TLS version. It verifies the certificate and hostname, and does not follow redirects. The report shows the requested and negotiated versions separately from the HTTP status. Only an explicit peer protocol-version alert counts as a rejection; DNS, timeouts, certificate failures and ambiguous handshake errors are inconclusive. `health: true` also requires HTTP `2xx` for an accepted version. Other HTTP statuses are reported but not asserted.
+
+The report omits query strings and headers. To include a body excerpt, set `preview: true` only on a trusted health endpoint known to return no sensitive data. It enables up to 160 bytes of a successful, uncompressed text or JSON response. Exit codes: `0` all checks matched, `1` at least one check failed or was inconclusive, `2` invalid configuration or setup error. These checks cover protocol versions, not cipher suites or Static RSA key exchange.

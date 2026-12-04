@@ -111,7 +111,6 @@ variable "apim_publisher_name" {
   type        = string
   default     = "PagoPA DevOpsLab"
 }
-
 variable "apim_publisher_email" {
   description = "Publisher email for the API Management service."
   type        = string

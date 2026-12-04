@@ -17,6 +17,19 @@ resource "azurerm_cdn_frontdoor_profile" "this" {
   resource_group_name = azurerm_resource_group.this.name
   sku_name            = "Standard_AzureFrontDoor"
   tags                = local.tags
+
+  identity {
+    type = "SystemAssigned"
+  }
+}
+
+resource "azurerm_key_vault_access_policy" "front_door_managed_identity" {
+  count = var.enable_front_door ? 1 : 0
+
+  key_vault_id       = data.azurerm_key_vault.core.id
+  tenant_id          = data.azurerm_client_config.current.tenant_id
+  object_id          = azurerm_cdn_frontdoor_profile.this[0].identity[0].principal_id
+  secret_permissions = ["Get", "List"]
 }
 
 resource "azurerm_cdn_frontdoor_endpoint" "this" {
@@ -74,7 +87,7 @@ resource "azurerm_cdn_frontdoor_secret" "cdn" {
     }
   }
 
-  depends_on = [azurerm_key_vault_access_policy.front_door]
+  depends_on = [azurerm_key_vault_access_policy.front_door_managed_identity]
 }
 
 resource "azurerm_cdn_frontdoor_custom_domain" "cdn" {
@@ -121,19 +134,6 @@ resource "azurerm_dns_cname_record" "cdn" {
   depends_on = [azurerm_cdn_frontdoor_route.static]
 }
 
-resource "azurerm_dns_txt_record" "cdn_validation" {
-  count = var.enable_front_door ? 1 : 0
-
-  name                = local.cdn_dnsauth_record_name
-  zone_name           = data.azurerm_dns_zone.public.name
-  resource_group_name = var.dns_zone_resource_group_name
-  ttl                 = 300
-
-  record {
-    value = azurerm_cdn_frontdoor_custom_domain.cdn[0].validation_token
-  }
-}
-
 resource "azurerm_cdn_frontdoor_route" "static" {
   count = var.enable_front_door ? 1 : 0
 
@@ -150,6 +150,4 @@ resource "azurerm_cdn_frontdoor_route" "static" {
     azurerm_cdn_frontdoor_custom_domain.cdn[0].id,
   ]
   link_to_default_domain = true
-
-  depends_on = [azurerm_dns_txt_record.cdn_validation]
 }

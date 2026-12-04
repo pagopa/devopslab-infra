@@ -59,9 +59,8 @@ locals {
 
   app_gateway_ssl_policy = local.app_gateway_ssl_policies[var.app_gateway_tls_mode]
 
-  cdn_is_apex             = var.hostnames.cdn == var.dns_zone_name
-  cdn_dns_record_name     = local.cdn_is_apex ? "@" : trimsuffix(var.hostnames.cdn, ".${var.dns_zone_name}")
-  cdn_dnsauth_record_name = local.cdn_is_apex ? "_dnsauth" : "_dnsauth.${local.cdn_dns_record_name}"
+  cdn_is_apex         = var.hostnames.cdn == var.dns_zone_name
+  cdn_dns_record_name = local.cdn_is_apex ? "@" : trimsuffix(var.hostnames.cdn, ".${var.dns_zone_name}")
 
   apim_dns_record_name = var.hostnames.apim == var.dns_zone_name ? "@" : trimsuffix(var.hostnames.apim, ".${var.dns_zone_name}")
 
