@@ -10,7 +10,7 @@ resource "azurerm_log_analytics_workspace" "aca" {
 }
 
 resource "azurerm_user_assigned_identity" "aca" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
   name                = "${local.project}-aca-id"
   location            = var.location
@@ -19,7 +19,7 @@ resource "azurerm_user_assigned_identity" "aca" {
 }
 
 resource "azurerm_key_vault_access_policy" "aca" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
   key_vault_id            = data.azurerm_key_vault.core.id
   tenant_id               = data.azurerm_client_config.current.tenant_id
@@ -37,9 +37,13 @@ resource "azurerm_container_app_environment" "this" {
   log_analytics_workspace_id = azurerm_log_analytics_workspace.aca[0].id
   tags                       = local.tags
 
-  identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.aca[0].id]
+  dynamic "identity" {
+    for_each = local.enable_container_apps_custom_domain ? [1] : []
+
+    content {
+      type         = "UserAssigned"
+      identity_ids = [azurerm_user_assigned_identity.aca[0].id]
+    }
   }
 
   depends_on = [azurerm_key_vault_access_policy.aca]
@@ -91,7 +95,7 @@ resource "azurerm_container_app" "this" {
 }
 
 resource "azurerm_container_app_environment_certificate" "aca" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
   name                         = "${local.project}-aca-cert"
   container_app_environment_id = azurerm_container_app_environment.this[0].id
@@ -105,9 +109,9 @@ resource "azurerm_container_app_environment_certificate" "aca" {
 }
 
 resource "azurerm_dns_cname_record" "aca" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
-  name                = "aca.${var.domain}"
+  name                = local.aca_dns_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = data.azurerm_dns_zone.public.resource_group_name
   ttl                 = 300
@@ -115,9 +119,9 @@ resource "azurerm_dns_cname_record" "aca" {
 }
 
 resource "azurerm_dns_txt_record" "aca_verification" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
-  name                = "asuid.aca.${var.domain}"
+  name                = local.aca_asuid_record
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = data.azurerm_dns_zone.public.resource_group_name
   ttl                 = 300
@@ -128,9 +132,9 @@ resource "azurerm_dns_txt_record" "aca_verification" {
 }
 
 resource "azurerm_container_app_custom_domain" "aca" {
-  count = var.enable_container_apps ? 1 : 0
+  count = local.enable_container_apps_custom_domain ? 1 : 0
 
-  name                                     = local.hostnames.aca
+  name                                     = var.hostnames.aca
   container_app_id                         = azurerm_container_app.this[0].id
   container_app_environment_certificate_id = azurerm_container_app_environment_certificate.aca[0].id
   certificate_binding_type                 = "SniEnabled"

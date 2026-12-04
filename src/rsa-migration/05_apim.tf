@@ -59,7 +59,7 @@ resource "azurerm_api_management" "this" {
 resource "azurerm_dns_cname_record" "apim" {
   count = var.enable_apim ? 1 : 0
 
-  name                = "apim.${var.domain}"
+  name                = local.apim_dns_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = data.azurerm_dns_zone.public.resource_group_name
   ttl                 = 300
@@ -72,7 +72,7 @@ resource "azurerm_api_management_custom_domain" "this" {
   api_management_id = azurerm_api_management.this[0].id
 
   gateway {
-    host_name                       = local.hostnames.apim
+    host_name                       = var.hostnames.apim
     key_vault_certificate_id        = data.azurerm_key_vault_certificate.apim[0].versionless_secret_id
     ssl_keyvault_identity_client_id = azurerm_user_assigned_identity.apim[0].client_id
     default_ssl_binding             = true

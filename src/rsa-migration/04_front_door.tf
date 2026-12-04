@@ -83,7 +83,7 @@ resource "azurerm_cdn_frontdoor_custom_domain" "cdn" {
   name                     = "${local.project}-cdn-domain"
   cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this[0].id
   dns_zone_id              = data.azurerm_dns_zone.public.id
-  host_name                = local.hostnames.cdn
+  host_name                = var.hostnames.cdn
 
   tls {
     certificate_type        = "CustomerCertificate"
@@ -97,10 +97,22 @@ resource "azurerm_cdn_frontdoor_custom_domain" "cdn" {
   }
 }
 
-resource "azurerm_dns_cname_record" "cdn" {
-  count = var.enable_front_door ? 1 : 0
+resource "azurerm_dns_a_record" "cdn_apex" {
+  count = var.enable_front_door && local.cdn_is_apex ? 1 : 0
 
-  name                = "cdn.${var.domain}"
+  name                = "@"
+  zone_name           = data.azurerm_dns_zone.public.name
+  resource_group_name = var.dns_zone_resource_group_name
+  ttl                 = 300
+  target_resource_id  = azurerm_cdn_frontdoor_endpoint.this[0].id
+
+  depends_on = [azurerm_cdn_frontdoor_route.static]
+}
+
+resource "azurerm_dns_cname_record" "cdn" {
+  count = var.enable_front_door && !local.cdn_is_apex ? 1 : 0
+
+  name                = local.cdn_dns_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = var.dns_zone_resource_group_name
   ttl                 = 300
@@ -112,7 +124,7 @@ resource "azurerm_dns_cname_record" "cdn" {
 resource "azurerm_dns_txt_record" "cdn_validation" {
   count = var.enable_front_door ? 1 : 0
 
-  name                = "_dnsauth.cdn.${var.domain}"
+  name                = local.cdn_dnsauth_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = var.dns_zone_resource_group_name
   ttl                 = 300

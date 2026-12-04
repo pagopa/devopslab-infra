@@ -30,20 +30,10 @@ resource "azurerm_key_vault_access_policy" "app_gateway" {
   ]
 }
 
-resource "azurerm_dns_a_record" "coexist" {
-  count = var.enable_app_gateway ? 1 : 0
+resource "azurerm_dns_a_record" "app_gateway" {
+  count = var.enable_app_gateway && var.manage_app_gateway_dns ? 1 : 0
 
-  name                = "coexist.${var.domain}"
-  zone_name           = data.azurerm_dns_zone.public.name
-  resource_group_name = var.dns_zone_resource_group_name
-  ttl                 = 300
-  records             = [azurerm_public_ip.app_gateway[0].ip_address]
-}
-
-resource "azurerm_dns_a_record" "tls13" {
-  count = var.enable_app_gateway ? 1 : 0
-
-  name                = "tls13.${var.domain}"
+  name                = local.app_gateway_dns_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = var.dns_zone_resource_group_name
   ttl                 = 300
@@ -224,53 +214,29 @@ resource "azurerm_application_gateway" "this" {
   }
 
   ssl_certificate {
-    name                = "coexist"
-    key_vault_secret_id = data.azurerm_key_vault_certificate.coexist[0].versionless_secret_id
-  }
-
-  ssl_certificate {
-    name                = "tls13"
-    key_vault_secret_id = data.azurerm_key_vault_certificate.tls13[0].versionless_secret_id
+    name                = "app-gateway"
+    key_vault_secret_id = data.azurerm_key_vault_certificate.app_gateway[0].versionless_secret_id
   }
 
   ssl_profile {
-    name = "ssl-coexist"
+    name = "ssl-app-gateway"
 
     ssl_policy {
-      policy_type = "Predefined"
-      policy_name = "AppGwSslPolicy20220101S"
-    }
-  }
-
-  ssl_profile {
-    name = "ssl-tls13"
-
-    ssl_policy {
-      policy_type          = "CustomV2"
-      min_protocol_version = "TLSv1_3"
+      policy_type          = var.app_gateway_tls_mode == "tls13" ? "CustomV2" : "Predefined"
+      policy_name          = var.app_gateway_tls_mode == "mixed" ? "AppGwSslPolicy20220101S" : null
+      min_protocol_version = var.app_gateway_tls_mode == "tls13" ? "TLSv1_3" : null
     }
   }
 
   http_listener {
-    name                           = "listener-coexist"
+    name                           = "listener-https"
     frontend_ip_configuration_name = "frontend-public"
     frontend_port_name             = "frontend-https"
     protocol                       = "Https"
-    host_name                      = local.hostnames.coexist
+    host_name                      = var.hostnames.app_gateway
     require_sni                    = true
-    ssl_certificate_name           = "coexist"
-    ssl_profile_name               = "ssl-coexist"
-  }
-
-  http_listener {
-    name                           = "listener-tls13"
-    frontend_ip_configuration_name = "frontend-public"
-    frontend_port_name             = "frontend-https"
-    protocol                       = "Https"
-    host_name                      = local.hostnames.tls13
-    require_sni                    = true
-    ssl_certificate_name           = "tls13"
-    ssl_profile_name               = "ssl-tls13"
+    ssl_certificate_name           = "app-gateway"
+    ssl_profile_name               = "ssl-app-gateway"
   }
 
   url_path_map {
@@ -320,18 +286,10 @@ resource "azurerm_application_gateway" "this" {
   }
 
   request_routing_rule {
-    name               = "rule-coexist"
+    name               = "rule-https"
     priority           = 100
     rule_type          = "PathBasedRouting"
-    http_listener_name = "listener-coexist"
-    url_path_map_name  = "poc-path-map"
-  }
-
-  request_routing_rule {
-    name               = "rule-tls13"
-    priority           = 200
-    rule_type          = "PathBasedRouting"
-    http_listener_name = "listener-tls13"
+    http_listener_name = "listener-https"
     url_path_map_name  = "poc-path-map"
   }
 

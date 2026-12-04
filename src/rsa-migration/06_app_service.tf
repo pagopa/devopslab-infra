@@ -1,5 +1,5 @@
 resource "azurerm_key_vault_access_policy" "app_service" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
   key_vault_id            = data.azurerm_key_vault.core.id
   tenant_id               = data.azurerm_client_config.current.tenant_id
@@ -49,9 +49,9 @@ resource "azurerm_linux_web_app" "this" {
 }
 
 resource "azurerm_dns_cname_record" "app" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
-  name                = "app.${var.domain}"
+  name                = local.app_dns_record_name
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = data.azurerm_dns_zone.public.resource_group_name
   ttl                 = 300
@@ -59,9 +59,9 @@ resource "azurerm_dns_cname_record" "app" {
 }
 
 resource "azurerm_dns_txt_record" "app_verification" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
-  name                = "asuid.app.${var.domain}"
+  name                = local.app_asuid_record
   zone_name           = data.azurerm_dns_zone.public.name
   resource_group_name = data.azurerm_dns_zone.public.resource_group_name
   ttl                 = 300
@@ -72,7 +72,7 @@ resource "azurerm_dns_txt_record" "app_verification" {
 }
 
 resource "azurerm_app_service_certificate" "app" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
   name                = "${local.project}-app-cert"
   location            = var.location
@@ -83,9 +83,9 @@ resource "azurerm_app_service_certificate" "app" {
 }
 
 resource "azurerm_app_service_custom_hostname_binding" "app" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
-  hostname            = local.hostnames.app
+  hostname            = var.hostnames.app
   app_service_name    = azurerm_linux_web_app.this[0].name
   resource_group_name = azurerm_resource_group.this.name
   depends_on = [
@@ -95,7 +95,7 @@ resource "azurerm_app_service_custom_hostname_binding" "app" {
 }
 
 resource "azurerm_app_service_certificate_binding" "app" {
-  count = var.enable_app_service ? 1 : 0
+  count = local.enable_app_service_custom_domain ? 1 : 0
 
   hostname_binding_id = azurerm_app_service_custom_hostname_binding.app[0].id
   certificate_id      = azurerm_app_service_certificate.app[0].id

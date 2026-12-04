@@ -10,15 +10,9 @@ data "azurerm_dns_zone" "public" {
   resource_group_name = var.dns_zone_resource_group_name
 }
 
-data "azurerm_key_vault_certificate" "coexist" {
+data "azurerm_key_vault_certificate" "app_gateway" {
   count        = var.enable_app_gateway ? 1 : 0
-  name         = var.certificates.coexist
-  key_vault_id = data.azurerm_key_vault.core.id
-}
-
-data "azurerm_key_vault_certificate" "tls13" {
-  count        = var.enable_app_gateway ? 1 : 0
-  name         = var.certificates.tls13
+  name         = var.certificates.app_gateway
   key_vault_id = data.azurerm_key_vault.core.id
 }
 
@@ -35,13 +29,13 @@ data "azurerm_key_vault_certificate" "apim" {
 }
 
 data "azurerm_key_vault_certificate" "app" {
-  count        = var.enable_app_service ? 1 : 0
+  count        = local.enable_app_service_custom_domain ? 1 : 0
   name         = var.certificates.app
   key_vault_id = data.azurerm_key_vault.core.id
 }
 
 data "azurerm_key_vault_certificate" "aca" {
-  count        = var.enable_container_apps ? 1 : 0
+  count        = local.enable_container_apps_custom_domain ? 1 : 0
   name         = var.certificates.aca
   key_vault_id = data.azurerm_key_vault.core.id
 }

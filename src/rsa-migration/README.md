@@ -1,8 +1,8 @@
 # RSA migration TLS proof of concept
 
-This Terraform root deploys a small Azure TLS comparison environment in `italynorth` under `rsa.devopslab.pagopa.it`. It uses the official `hashicorp/azurerm` provider and standalone AzureRM resources; it does not use Terraform modules or non-HashiCorp providers.
+This Terraform root deploys a small Azure TLS comparison environment in `italynorth` reusing the existing certificates stored in Key Vault `dvopla-d-itn-core-kv` (`devopslab.pagopa.it` DNS zone). It uses the official `hashicorp/azurerm` provider and standalone AzureRM resources; it does not use Terraform modules or non-HashiCorp providers.
 
-The mandatory Wave 1 baseline compares the Application Gateway TLS profiles and Azure Front Door. Waves 2–4 add API Management, application hosting, and PaaS probes. Product resources, including their identities, Key Vault policies, APIs, custom domains, and DNS records, are gated by their product flags.
+The mandatory Wave 1 baseline deploys a single mixed-TLS Application Gateway endpoint (`app_gateway_tls_mode = "mixed"`, toggleable to `"tls13"`) and Azure Front Door on the zone apex. Waves 2–4 add API Management, application hosting, and PaaS probes. Product resources, including their identities, Key Vault policies, APIs, custom domains, and DNS records, are gated by their product flags.
 
 ## Files by technology
 
@@ -44,7 +44,12 @@ For example, set `enable_front_door = false` to disable Front Door and its assoc
 
 1. Install Terraform and Azure CLI, authenticate with `az login`, and select an identity with permission to deploy the resources and manage the shared Key Vault/DNS zone.
 2. Create the remote-state container `rsa-migration` in storage account `dvopladstinfraterraform` in resource group `io-infra-rg` before initializing the `dev` backend. The backend configuration is in `env/dev/backend.tfvars`.
-3. Upload the required service certificates to Key Vault `dvopla-d-itn-core-kv` before enabling any custom-domain product (Wave 1 Application Gateway and Front Door, plus optional APIM, App Service, or Container Apps). The default certificate names are `coexist-rsa-devopslab-pagopa-it`, `tls13-rsa-devopslab-pagopa-it`, `cdn-rsa-devopslab-pagopa-it`, `apim-rsa-devopslab-pagopa-it`, `app-rsa-devopslab-pagopa-it`, and `aca-rsa-devopslab-pagopa-it`; they can be overridden with the `certificates` input (or pointed to a single shared wildcard certificate name). The names must match the data sources in `00_data.tf`. The Azure identity used for the deployment must be able to manage access policies on that vault. Front Door and App Service additionally use `front_door_service_principal_object_id` and `app_service_service_principal_object_id` to identify their Microsoft first-party Key Vault reader principals.
+3. Confirm the required service certificates exist in Key Vault `dvopla-d-itn-core-kv` before enabling any custom-domain product:
+   - Application Gateway: `api-devopslab-pagopa-it` (`api.devopslab.pagopa.it`, single listener with `app_gateway_tls_mode = "mixed"` by default; set `manage_app_gateway_dns = false` while `src/core` owns the `api` DNS A record, and test via `--resolve api.devopslab.pagopa.it:443:<app_gateway_public_ip>`).
+   - Azure Front Door: `devopslab-pagopa-it` (`devopslab.pagopa.it` apex via Azure DNS Alias `A` record `@` and `TXT` `_dnsauth`).
+   - API Management (Wave 2): `api-internal-devopslab-pagopa-it` (`api.internal.devopslab.pagopa.it` via public `CNAME` `api.internal`).
+   - App Service and Container Apps (Wave 3): `certificates.app`/`hostnames.app` and `certificates.aca`/`hostnames.aca` default to `null`, so both services deploy immediately on their native Azure HTTPS endpoints (`*.azurewebsites.net` and `*.azurecontainerapps.io`) without requiring extra certificates.
+   The Azure identity used for the deployment must be able to manage access policies on `dvopla-d-itn-core-kv`. Front Door and App Service (when custom domain is enabled) additionally use `front_door_service_principal_object_id` and `app_service_service_principal_object_id` to identify their Microsoft first-party Key Vault reader principals.
 4. Confirm the public DNS zone `devopslab.pagopa.it` exists and that the deployment identity can create records in it.
 5. Set the mock registry URL, image, port, publisher details, and feature flags in `env/dev/terraform.tfvars`. The mock container image must be reachable by App Service and Container Apps.
 

@@ -28,10 +28,10 @@ output "app_gateway_public_ip" {
 }
 
 output "app_gateway_endpoints" {
-  description = "Application Gateway TLS comparison endpoints, when Application Gateway is enabled."
+  description = "Application Gateway HTTPS endpoint and active TLS mode, when Application Gateway is enabled."
   value = var.enable_app_gateway ? {
-    coexist = "https://${local.hostnames.coexist}"
-    tls13   = "https://${local.hostnames.tls13}"
+    endpoint = "https://${var.hostnames.app_gateway}"
+    tls_mode = var.app_gateway_tls_mode
   } : null
 }
 
@@ -39,7 +39,7 @@ output "front_door_endpoints" {
   description = "Front Door native and custom-domain endpoints, when Front Door is enabled."
   value = var.enable_front_door ? {
     endpoint    = "https://${azurerm_cdn_frontdoor_endpoint.this[0].host_name}"
-    custom_host = "https://${local.hostnames.cdn}"
+    custom_host = "https://${var.hostnames.cdn}"
   } : null
 }
 
@@ -47,26 +47,26 @@ output "apim_endpoints" {
   description = "API Management gateway, custom domain, and mock health endpoint."
   value = var.enable_apim ? {
     gateway      = azurerm_api_management.this[0].gateway_url
-    custom_host  = "https://${local.hostnames.apim}"
-    health_check = "https://${local.hostnames.apim}/api/health"
+    custom_host  = "https://${var.hostnames.apim}"
+    health_check = "https://${var.hostnames.apim}/api/health"
   } : null
 }
 
 output "app_service_endpoints" {
-  description = "App Service native hostname, custom domain, and health endpoint."
+  description = "App Service native hostname, optional custom domain, and health endpoint."
   value = var.enable_app_service ? {
     native       = "https://${azurerm_linux_web_app.this[0].default_hostname}"
-    custom_host  = "https://${local.hostnames.app}"
-    health_check = "https://${local.hostnames.app}/health"
+    custom_host  = local.enable_app_service_custom_domain ? "https://${var.hostnames.app}" : null
+    health_check = "https://${local.enable_app_service_custom_domain ? var.hostnames.app : azurerm_linux_web_app.this[0].default_hostname}/health"
   } : null
 }
 
 output "container_app_endpoints" {
-  description = "Container Apps native hostname, custom domain, and health endpoint."
+  description = "Container Apps native hostname, optional custom domain, and health endpoint."
   value = var.enable_container_apps ? {
     native       = "https://${azurerm_container_app.this[0].ingress[0].fqdn}"
-    custom_host  = "https://${local.hostnames.aca}"
-    health_check = "https://${local.hostnames.aca}/health"
+    custom_host  = local.enable_container_apps_custom_domain ? "https://${var.hostnames.aca}" : null
+    health_check = "https://${local.enable_container_apps_custom_domain ? var.hostnames.aca : azurerm_container_app.this[0].ingress[0].fqdn}/health"
   } : null
 }
 

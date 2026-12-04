@@ -119,23 +119,56 @@ variable "apim_publisher_email" {
 }
 
 variable "certificates" {
-  description = "Key Vault certificate names for each hostname; values may be reused for a wildcard certificate."
+  description = "Key Vault certificate names for each custom-domain product. Set app or aca to null to use only native Azure HTTPS endpoints."
   type = object({
-    coexist = string
-    tls13   = string
-    cdn     = string
-    apim    = string
-    app     = string
-    aca     = string
+    app_gateway = string
+    cdn         = string
+    apim        = string
+    app         = optional(string)
+    aca         = optional(string)
   })
   default = {
-    coexist = "coexist-rsa-devopslab-pagopa-it"
-    tls13   = "tls13-rsa-devopslab-pagopa-it"
-    cdn     = "cdn-rsa-devopslab-pagopa-it"
-    apim    = "apim-rsa-devopslab-pagopa-it"
-    app     = "app-rsa-devopslab-pagopa-it"
-    aca     = "aca-rsa-devopslab-pagopa-it"
+    app_gateway = "api-devopslab-pagopa-it"
+    cdn         = "devopslab-pagopa-it"
+    apim        = "api-internal-devopslab-pagopa-it"
+    app         = null
+    aca         = null
   }
+}
+
+variable "hostnames" {
+  description = "Custom hostnames matching the certificates stored in Key Vault. Set app or aca to null to skip custom domain configuration."
+  type = object({
+    app_gateway = string
+    cdn         = string
+    apim        = string
+    app         = optional(string)
+    aca         = optional(string)
+  })
+  default = {
+    app_gateway = "api.devopslab.pagopa.it"
+    cdn         = "devopslab.pagopa.it"
+    apim        = "api.internal.devopslab.pagopa.it"
+    app         = null
+    aca         = null
+  }
+}
+
+variable "app_gateway_tls_mode" {
+  description = "TLS policy mode for the single Application Gateway HTTPS listener: 'mixed' (TLS 1.2 modern + TLS 1.3 via AppGwSslPolicy20220101S) or 'tls13' (TLS 1.3-only via CustomV2)."
+  type        = string
+  default     = "mixed"
+
+  validation {
+    condition     = contains(["mixed", "tls13"], var.app_gateway_tls_mode)
+    error_message = "app_gateway_tls_mode must be either \"mixed\" or \"tls13\"."
+  }
+}
+
+variable "manage_app_gateway_dns" {
+  description = "Manage the public DNS A record for the Application Gateway hostname. Keep false when reusing api.devopslab.pagopa.it while src/core owns that record."
+  type        = bool
+  default     = false
 }
 
 # Wave 1: mandatory TLS comparison entry points.

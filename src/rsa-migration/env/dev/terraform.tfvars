@@ -23,15 +23,28 @@ dns_zone_resource_group_name  = "dvopla-d-itn-vnet-rg"
 front_door_service_principal_object_id  = "f3b3f72f-4770-47a5-8c1e-aa298003be12"
 app_service_service_principal_object_id = "bb319217-f6ab-45d9-833d-555ef1173316"
 
-# Point multiple keys to the same certificate name to reuse a wildcard certificate.
+# Existing certificates in dvopla-d-itn-core-kv and their matching hostnames.
+# App Service (app) and Container Apps (aca) stay null to test TLS 1.3 on native Azure HTTPS endpoints.
 certificates = {
-  coexist = "coexist-rsa-devopslab-pagopa-it"
-  tls13   = "tls13-rsa-devopslab-pagopa-it"
-  cdn     = "cdn-rsa-devopslab-pagopa-it"
-  apim    = "apim-rsa-devopslab-pagopa-it"
-  app     = "app-rsa-devopslab-pagopa-it"
-  aca     = "aca-rsa-devopslab-pagopa-it"
+  app_gateway = "api-devopslab-pagopa-it"
+  cdn         = "devopslab-pagopa-it"
+  apim        = "api-internal-devopslab-pagopa-it"
+  app         = null
+  aca         = null
 }
+
+hostnames = {
+  app_gateway = "api.devopslab.pagopa.it"
+  cdn         = "devopslab.pagopa.it"
+  apim        = "api.internal.devopslab.pagopa.it"
+  app         = null
+  aca         = null
+}
+
+# Application Gateway: single HTTPS listener in mixed TLS 1.2+1.3 mode ("mixed") or TLS 1.3-only ("tls13").
+# Keep manage_app_gateway_dns = false while src/core owns the api.devopslab.pagopa.it A record.
+app_gateway_tls_mode   = "mixed"
+manage_app_gateway_dns = false
 
 # Wave 1 (default: enabled)
 enable_app_gateway = true
