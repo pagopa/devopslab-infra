@@ -1,193 +1,50 @@
-# general
-env_short          = "d"
-env                = "dev"
-prefix             = "dvopla"
-domain             = "rsa"
-location           = "northeurope"
-location_short     = "neu"
-location_ita       = "italynorth"
-location_short_ita = "itn"
+# Environment and naming
+prefix         = "dvopla"
+env            = "dev"
+env_short      = "d"
+domain         = "rsa"
+location       = "italynorth"
+location_short = "itn"
 
 tags = {
   CreatedBy   = "Terraform"
-  Environment = "DEV"
+  Environment = "dev"
   Owner       = "DevOps"
-  Source      = "https://github.com/pagopa/devopslab-infra"
-  CostCenter  = "TS310 - PAGAMENTI & SERVIZI"
+  Source      = "pagopa/devopslab-infra/src/rsa-migration"
 }
 
-lock_enable = false
+# Existing Key Vault and public DNS zone
+key_vault_name                = "dvopla-d-itn-core-kv"
+key_vault_resource_group_name = "dvopla-d-itn-sec-rg"
+dns_zone_name                 = "devopslab.pagopa.it"
+dns_zone_resource_group_name  = "dvopla-d-itn-vnet-rg"
 
-#
-# Dns
-#
-external_domain          = "pagopa.it"
-dns_zone_prefix          = "devopslab"
-dns_zone_internal_prefix = "internal.devopslab"
+# Verified Microsoft first-party service principal object IDs
+front_door_service_principal_object_id  = "f3b3f72f-4770-47a5-8c1e-aa298003be12"
+app_service_service_principal_object_id = "bb319217-f6ab-45d9-833d-555ef1173316"
 
-# 🔐 key vault
-key_vault_name    = "dvopla-d-neu-kv"
-key_vault_rg_name = "dvopla-d-sec-rg"
-
-# ☁️ networking
-cidr_vnet                             = ["10.1.0.0/16"]
-cidr_subnet_appgateway                = ["10.1.128.0/24"]
-cidr_subnet_app_docker                = ["10.1.132.0/24"]
-cidr_subnet_flex_dbms                 = ["10.1.133.0/24"]
-cidr_subnet_appgateway_beta           = ["10.1.138.0/24"]
-cidr_subnet_private_endpoints         = ["10.1.141.0/24"]
-cidr_subnet_eventhub                  = ["10.1.142.0/24"]
-cidr_subnet_funcs_diego_domain        = ["10.1.144.0/24"]
-cidr_subnet_app_diego_app             = ["10.1.145.0/24"]
-cidr_subnet_github_runner_self_hosted = ["10.1.148.0/23"]
-cidr_subnet_container_apps_dapr       = ["10.1.150.0/23"] #placeholder
-cidr_subnet_apim_stv2                 = ["10.1.152.0/24"]
-
-### Italy
-cidr_vnet_italy = ["10.3.0.0/16"]
-
-cidr_subnet_aks      = ["10.3.0.0/23"] #place holder
-cidr_subnet_vpn      = ["10.3.2.0/24"]
-cidr_subnet_apim     = ["10.3.3.0/24"]
-cidr_subnet_postgres = ["10.3.4.0/24"]
-cidr_subnet_redis    = ["10.3.5.0/24"]
-cidr_subnet_azdoa    = ["10.3.6.0/29"]
-
-cidr_subnet_dnsforwarder_lb   = ["10.3.200.0/29"]
-cidr_subnet_dnsforwarder_vmss = ["10.3.200.8/29"]
-
-cidr_subnet_packer_azdo          = ["10.3.254.0/28"]
-cidr_subnet_packer_dns_forwarder = ["10.3.254.16/28"]
-
-cidr_subnet_tools_cae = ["10.3.252.0/23"]
-
-# azure devops
-enable_azdoa        = true
-enable_iac_pipeline = true
-
-# VPN
-vpn_enabled           = true
-dns_forwarder_enabled = true
-vpn_sku               = "VpnGw1"
-vpn_pip_sku           = "Standard"
-
-# app_gateway
-app_gateway_is_enabled            = false
-app_gateway_sku_name              = "Standard_v2"
-app_gateway_sku_tier              = "Standard_v2"
-app_gateway_alerts_enabled        = false
-app_gateway_waf_enabled           = false
-app_gateway_api_certificate_name  = "api-devopslab-pagopa-it"
-app_gateway_beta_certificate_name = "beta-devopslab-pagopa-it"
-app_gw_beta_is_enabled            = false
-
-#
-# 🗺 APIM
-#
-apim_enabled                       = false
-apim_publisher_name                = "PagoPA DevOpsLab LAB"
-apim_sku                           = "Premium_1"
-apim_api_internal_certificate_name = "api-internal-devopslab-pagopa-it"
-
-apim_subnet_nsg_security_rules = [
-  {
-    name                       = "inbound-management-3443"
-    priority                   = 110
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "ApiManagement"
-    destination_port_range     = "3443"
-    destination_address_prefix = "VirtualNetwork"
-  },
-  {
-    name                       = "inbound-management-6390"
-    priority                   = 111
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "AzureLoadBalancer"
-    destination_port_range     = "6390"
-    destination_address_prefix = "VirtualNetwork"
-  },
-  {
-    name                       = "inbound-load-balancer"
-    priority                   = 120
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "AzureLoadBalancer"
-    destination_port_range     = "*"
-    destination_address_prefix = "VirtualNetwork"
-  },
-  {
-    name                       = "outbound-storage-443"
-    priority                   = 200
-    direction                  = "Outbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "VirtualNetwork"
-    destination_port_range     = "443"
-    destination_address_prefix = "Storage"
-  },
-  {
-    name                       = "outbound-sql-1433"
-    priority                   = 210
-    direction                  = "Outbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "VirtualNetwork"
-    destination_port_range     = "1433"
-    destination_address_prefix = "SQL"
-  },
-  {
-    name                       = "outbound-kv-433"
-    priority                   = 220
-    direction                  = "Outbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    source_address_prefix      = "VirtualNetwork"
-    destination_port_range     = "433"
-    destination_address_prefix = "AzureKeyVault"
-  }
-]
-
-# postgres
-postgres_private_endpoint_enabled      = false
-postgres_public_network_access_enabled = false
-postgres_network_rules = {
-  ip_rules = [
-    "0.0.0.0/0"
-  ]
-  # dblink
-  allow_access_to_azure_services = false
+# Point multiple keys to the same certificate name to reuse a wildcard certificate.
+certificates = {
+  coexist = "coexist-rsa-devopslab-pagopa-it"
+  tls13   = "tls13-rsa-devopslab-pagopa-it"
+  cdn     = "cdn-rsa-devopslab-pagopa-it"
+  apim    = "apim-rsa-devopslab-pagopa-it"
+  app     = "app-rsa-devopslab-pagopa-it"
+  aca     = "aca-rsa-devopslab-pagopa-it"
 }
 
-#
-# Redis
-#
-redis_enabled = false
+# Wave 1 (default: enabled)
+enable_app_gateway = true
+enable_front_door  = true
 
+# Wave 2 (default: disabled)
+enable_apim = false
 
-law_daily_quota_gb = 1
+# Wave 3 (default: disabled)
+enable_app_service    = false
+enable_container_apps = false
 
-azdoa_image_version              = "v20250211"
-dns_forwarder_vmss_image_version = "v20250214"
-
-#
-# Container app ENV
-#
-container_app_tools_cae_env_rg = "dvopla-d-neu-tools-cae-rg"
-
-#
-# Feature Flags
-#
-is_resource_core_enabled = {
-  postgresql_server = false
-}
+# Wave 4 (default: disabled)
+enable_storage_public = false
+enable_eventhub       = false
+enable_servicebus     = false

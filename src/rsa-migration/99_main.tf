@@ -1,51 +1,39 @@
 terraform {
+  required_version = ">= 1.9.0"
+
+  backend "azurerm" {}
+
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "<= 3.116.0"
+      version = "~> 4.81.0"
     }
-    azuread = {
-      source  = "hashicorp/azuread"
-      version = "<= 2.50.0"
-    }
-    null = {
-      version = "<= 3.2.1"
-    }
-    azapi = {
-      source  = "azure/azapi"
-      version = "<= 1.12.0"
-    }
-    local = {
-      source  = "hashicorp/local"
-      version = "<= 2.3.0"
-    }
-    random = {
-      source  = "hashicorp/random"
-      version = "<= 3.6.0"
-    }
-    tls = {
-      source  = "hashicorp/tls"
-      version = "<= 4.0.5"
-    }
-
   }
-
-  backend "azurerm" {}
 }
 
 provider "azurerm" {
-  features {
-    key_vault {
-      purge_soft_delete_on_destroy = false
-    }
-  }
+  features {}
 }
 
-data "azurerm_subscription" "current" {}
+locals {
+  project               = "${var.prefix}-${var.env_short}-${var.location_short}-${var.domain}"
+  project_compact       = lower("${var.prefix}${var.env_short}${var.location_short}${var.domain}")
+  domain_fqdn           = "${var.domain}.${var.dns_zone_name}"
+  enable_storage_static = var.enable_app_gateway || var.enable_front_door
 
-data "azurerm_client_config" "current" {}
+  hostnames = {
+    coexist = "coexist.${local.domain_fqdn}"
+    tls13   = "tls13.${local.domain_fqdn}"
+    cdn     = "cdn.${local.domain_fqdn}"
+    apim    = "apim.${local.domain_fqdn}"
+    app     = "app.${local.domain_fqdn}"
+    aca     = "aca.${local.domain_fqdn}"
+  }
 
-module "__v3__" {
-  # https://github.com/pagopa/terraform-azurerm-v3/releases/tag/v8.81.0
-  source = "git::https://github.com/pagopa/terraform-azurerm-v3.git?ref=1f6720c4d10f60f32e6caac95dd8669c7661909f"
+  tags = merge({
+    Environment = var.env
+    Domain      = var.domain
+    ManagedBy   = "Terraform"
+    Source      = "pagopa/devopslab-infra/src/rsa-migration"
+  }, var.tags)
 }
