@@ -96,15 +96,27 @@ Use the test matrix and service-specific notes in the [TLS PoC specification](..
 
 ## Run the HTTPS TLS checks
 
-Run the HTTPS report for the endpoints in `tests/endpoints.local.json` with:
+Run the parallel HTTPS/TLS report for the endpoints in `tests/endpoints.local.json` with:
 
 ```sh
 ./tests/run.sh
 ```
 
-The report names each endpoint and shows separate TLS 1.2 and TLS 1.3 checks,
-including the expected and observed negotiation state, HTTP result, and final
-summary.
+The runner resolves DNS and executes all TLS probes in parallel, then prints a
+deterministic report at the end with:
+
+- an **Overview** matrix across all endpoints comparing `TLS 1.2` and `TLS 1.3`
+  (status, negotiated bulk cipher, and TLS handshake latency), `1.2 kRSA`,
+  certificate key type, days to expiry, and HSTS;
+- **Per-endpoint details** with assertion verdicts, a side-by-side
+  **TLS 1.2 vs TLS 1.3** comparison table (protocol, cipher suite, bit strength
+  and AEAD/CBC mode, key exchange & Forward Secrecy, TLS 1.2 Static RSA `kRSA`
+  vs TLS 1.3 removal, auth/certificate key, handshake timing delta, ALPN/HTTP),
+  a `Key differences (TLS 1.2 -> TLS 1.3)` summary, HSTS header, and verified
+  leaf certificate & chain details (subject, issuer, SANs, key algorithm/size,
+  signature algorithm, validity, SHA-256 fingerprint);
+- a final **Summary** with counts, failed/inconclusive checks, informational
+  TLS posture notes, and wall vs cumulative timing.
 
 From this directory, copy the [example configuration](tests/endpoints.example.json). Keep only endpoints that are deployed. Replace the example URLs using values you already have from the deployment outputs:
 
@@ -121,8 +133,16 @@ Use separate entries for native and custom hostnames. Omit missing or disabled h
 ```sh
 cp tests/endpoints.example.json tests/endpoints.local.json
 # Edit endpoints.local.json before running the checks.
-./tests/run.sh tests/endpoints.local.json
+./tests/run.sh
+./tests/run.sh --workers 8 --timeout 5 tests/endpoints.local.json
 ```
+
+Useful options (`./tests/run.sh --help`):
+
+- `-w, --workers N`: maximum parallel probe workers (default: auto up to 12; use `1` for sequential execution).
+- `-t, --timeout SECONDS`: per-connection timeout in seconds (default: `5`).
+- `--no-color`: disable ANSI colors (also disabled automatically when output is not a TTY or `NO_COLOR` is set).
+- `-q, --quiet`: suppress live progress output on `stderr`.
 
 The Bash wrapper needs Python 3.10 or newer with TLS 1.2 and 1.3 support. It creates and reuses `tests/.venv` without installing packages. The runner does not invoke Terraform, access its state, or change Azure resources.
 
@@ -132,6 +152,6 @@ the report identifies the address used for each connection.
 
 Set `tls12` and `tls13` to `accept` or `reject` for each endpoint and scenario. For Application Gateway, `legacy_custom` expects 1.2 only, `custom_v2` and `mixed` expect both, and `tls13` expects 1.3 only. Treat the other example expectations as starting points to confirm against the deployment.
 
-Each check sends a `GET` with exactly one TLS version. It verifies the certificate and hostname, and does not follow redirects. The report shows the requested and negotiated versions separately from the HTTP status. Only an explicit peer protocol-version alert counts as a rejection; DNS, timeouts, certificate failures and ambiguous handshake errors are inconclusive. `health: true` also requires HTTP `2xx` for an accepted version. Other HTTP statuses are reported but not asserted.
+Each asserted check sends a `GET` with exactly one TLS version (TLS 1.2 or TLS 1.3). It verifies the certificate and hostname, and does not follow redirects. The report shows the requested and negotiated versions separately from the HTTP status. Only an explicit peer protocol-version alert counts as a rejection; DNS, timeouts, certificate failures and ambiguous handshake errors are inconclusive. `health: true` also requires HTTP `2xx` for an accepted version. Other HTTP statuses are reported but not asserted. The additional handshake-only Static RSA (`kRSA` on TLS 1.2) posture probe is informational and does not change the exit code.
 
-The report omits query strings and headers. To include a body excerpt, set `preview: true` only on a trusted health endpoint known to return no sensitive data. It enables up to 160 bytes of a successful, uncompressed text or JSON response. Exit codes: `0` all checks matched, `1` at least one check failed or was inconclusive, `2` invalid configuration or setup error. These checks cover protocol versions, not cipher suites or Static RSA key exchange.
+The report omits query strings and arbitrary headers (only `Strict-Transport-Security` is inspected for HSTS reporting). To include a body excerpt, set `preview: true` only on a trusted health endpoint known to return no sensitive data. It enables up to 160 bytes of a successful, uncompressed text or JSON response. Exit codes: `0` all checks matched, `1` at least one check failed or was inconclusive, `2` invalid configuration or setup error.
