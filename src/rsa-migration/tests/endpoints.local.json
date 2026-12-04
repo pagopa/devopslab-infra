@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Application Gateway hostname (public DNS)",
+    "url": "https://api.devopslab.pagopa.it/",
+    "tls12": "accept",
+    "tls13": "accept"
+  },
+  {
+    "name": "Front Door (native)",
+    "url": "https://dvopla-d-itn-rsa-afd-ep-gnhrb2fce5afgegg.a02.azurefd.net/",
+    "tls12": "accept",
+    "tls13": "accept"
+  },
+  {
+    "name": "Front Door (custom)",
+    "url": "https://devopslab.pagopa.it/",
+    "tls12": "accept",
+    "tls13": "accept"
+  },
+  {
+    "name": "Storage Account (public static website)",
+    "url": "https://dvopladitnrsastpub.z38.web.core.windows.net/",
+    "tls12": "accept",
+    "tls13": "accept"
+  }
+]

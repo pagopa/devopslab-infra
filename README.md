@@ -77,3 +77,10 @@ DIR=~/.git-template
 git config --global init.templateDir ${DIR}
 pre-commit init-templatedir -t pre-commit ${DIR}
 ```
+
+## Knowledge
+
+Repository knowledge is indexed in [docs/README.md](docs/README.md). The initial
+Area and layout decision is recorded in
+[ADR-0001](docs/adr/0001-knowledge-layout.md). Infrastructure and operational
+ownership remain with the existing code paths and workflows.
