@@ -357,6 +357,8 @@ resolve_env_context() {
 }
 
 configure_provider_context() {
+  local subscription_id=""
+
   if [[ "$env_arg" == "noenv" ]]; then
     return 0
   fi
@@ -364,12 +366,17 @@ configure_provider_context() {
   require_cmd "az" "needed for Azure subscription checks"
   run_cmd az account set -s "$subscription"
 
-  if [[ "$dry_run" == false ]] && ! az account show --query id --output tsv >/dev/null 2>&1; then
-    die "Azure authentication validation failed for subscription '${subscription}'"
+  if [[ "$dry_run" == true ]]; then
+    return 0
   fi
 
-  export ARM_SUBSCRIPTION_ID="$subscription"
-  export TF_VAR_subscription_id="${TF_VAR_subscription_id:-$subscription}"
+  subscription_id="$(az account show --query id --output tsv 2>/dev/null)" ||
+    die "Azure authentication validation failed for subscription '${subscription}'"
+  [[ -n "$subscription_id" ]] ||
+    die "Could not resolve subscription id for '${subscription}'"
+
+  export ARM_SUBSCRIPTION_ID="$subscription_id"
+  export TF_VAR_subscription_id="${TF_VAR_subscription_id:-$subscription_id}"
 }
 
 resolve_override_path() {
