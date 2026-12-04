@@ -16,5 +16,11 @@
     "url": "https://devopslab.pagopa.it/",
     "tls12": "accept",
     "tls13": "accept"
+  },
+  {
+    "name": "Storage Account (public static website)",
+    "url": "https://dvopladitnrsastpub.z38.web.core.windows.net/",
+    "tls12": "accept",
+    "tls13": "accept"
   }
 ]
