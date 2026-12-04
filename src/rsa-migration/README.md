@@ -126,6 +126,10 @@ cp tests/endpoints.example.json tests/endpoints.local.json
 
 The Bash wrapper needs Python 3.10 or newer with TLS 1.2 and 1.3 support. It creates and reuses `tests/.venv` without installing packages. The runner does not invoke Terraform, access its state, or change Azure resources.
 
+When `dig` is available, the runner tries its fresh DNS response before addresses
+from the operating system resolver. This avoids stale macOS DNS cache entries and
+the report identifies the address used for each connection.
+
 Set `tls12` and `tls13` to `accept` or `reject` for each endpoint and scenario. For Application Gateway, `legacy_custom` expects 1.2 only, `custom_v2` and `mixed` expect both, and `tls13` expects 1.3 only. Treat the other example expectations as starting points to confirm against the deployment.
 
 Each check sends a `GET` with exactly one TLS version. It verifies the certificate and hostname, and does not follow redirects. The report shows the requested and negotiated versions separately from the HTTP status. Only an explicit peer protocol-version alert counts as a rejection; DNS, timeouts, certificate failures and ambiguous handshake errors are inconclusive. `health: true` also requires HTTP `2xx` for an accepted version. Other HTTP statuses are reported but not asserted.

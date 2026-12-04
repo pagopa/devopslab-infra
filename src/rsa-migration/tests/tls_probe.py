@@ -2,9 +2,12 @@
 
 import argparse
 import http.client
+import ipaddress
 import json
+import shutil
 import socket
 import ssl
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -39,6 +42,7 @@ class Result:
     status: int | None = None
     preview: str | None = None
     issue: str | None = None
+    address: str | None = None
 
 
 def load_endpoints(path: Path) -> list[Endpoint]:
@@ -77,33 +81,91 @@ def load_endpoints(path: Path) -> list[Endpoint]:
     return endpoints
 
 
-def probe(endpoint: Endpoint, context: ssl.SSLContext) -> Result:
-    url = endpoint.url
-    conn = http.client.HTTPSConnection(url.netloc, context=context, timeout=TIMEOUT_SECONDS)
-    result = Result()
-    try:
+def resolve_addresses(hostname: str, port: int) -> list[str]:
+    addresses = []
+    dig = shutil.which("dig")
+    if dig:
         try:
-            conn.connect()
-        except socket.gaierror:
-            return Result(issue="DNS lookup failed")
-        except ssl.SSLCertVerificationError:
-            return Result(issue="certificate verification failed")
-        except ssl.SSLError as exc:
-            if exc.reason == "TLSV1_ALERT_PROTOCOL_VERSION":
-                return Result(tls="rejected", issue="peer sent a protocol-version alert")
-            return Result(issue=f"TLS handshake failed ({exc.reason or 'no alert details'})")
-        except TimeoutError:
-            return Result(issue="TCP connection or TLS handshake timed out before protocol negotiation")
-        except OSError as exc:
-            return Result(issue=f"connection or TLS transport failed ({type(exc).__name__})")
+            completed = subprocess.run(
+                [dig, "+short", "+time=2", "+tries=1", hostname, "A"],
+                check=False, capture_output=True, text=True, timeout=4,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            completed = None
+        if completed is not None and completed.returncode == 0:
+            for line in completed.stdout.splitlines():
+                try:
+                    addresses.append(str(ipaddress.ip_address(line.strip())))
+                except ValueError:
+                    continue
 
-        assert isinstance(conn.sock, ssl.SSLSocket)
-        result.tls = "negotiated"
-        result.version = conn.sock.version()
-        target = url.path or "/"
-        if url.query:
-            target += "?" + url.query
+    try:
+        records = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except OSError:
+        records = []
+    addresses.extend(address[0] for _, _, _, _, address in records)
+    return list(dict.fromkeys(addresses))
+
+
+def probe(endpoint: Endpoint, context: ssl.SSLContext, addresses: list[str]) -> Result:
+    url = endpoint.url
+    if not addresses:
+        return Result(issue="DNS lookup failed")
+    last_transport_issue = "connection failed"
+    for address in addresses:
+        conn = http.client.HTTPSConnection(url.netloc, context=context, timeout=TIMEOUT_SECONDS)
+        result = Result(address=address)
         try:
+            conn.sock = socket.create_connection(
+                (address, url.port or 443), timeout=TIMEOUT_SECONDS
+            )
+        except TimeoutError:
+            last_transport_issue = (
+                f"TCP connection timed out for {address} before TLS negotiation"
+            )
+            conn.close()
+            continue
+        except OSError as exc:
+            last_transport_issue = (
+                f"TCP connection to {address} failed ({type(exc).__name__}) before TLS negotiation"
+            )
+            conn.close()
+            continue
+
+        try:
+            conn.sock = context.wrap_socket(conn.sock, server_hostname=url.hostname)
+        except ssl.SSLCertVerificationError:
+            conn.close()
+            return Result(issue="certificate verification failed", address=address)
+        except ssl.SSLError as exc:
+            conn.close()
+            if exc.reason == "TLSV1_ALERT_PROTOCOL_VERSION":
+                return Result(
+                    tls="rejected", issue="peer sent a protocol-version alert",
+                    address=address,
+                )
+            return Result(
+                issue=f"TLS handshake failed ({exc.reason or 'no alert details'})",
+                address=address,
+            )
+        except TimeoutError:
+            conn.close()
+            last_transport_issue = f"TLS handshake timed out for {address}"
+            continue
+        except OSError as exc:
+            conn.close()
+            last_transport_issue = (
+                f"TLS handshake with {address} failed ({type(exc).__name__})"
+            )
+            continue
+
+        try:
+            assert isinstance(conn.sock, ssl.SSLSocket)
+            result.tls = "negotiated"
+            result.version = conn.sock.version()
+            target = url.path or "/"
+            if url.query:
+                target += "?" + url.query
             conn.request("GET", target)
             with conn.getresponse() as response:
                 result.status = response.status
@@ -118,9 +180,10 @@ def probe(endpoint: Endpoint, context: ssl.SSLContext) -> Result:
             result.issue = "HTTP request or preview timed out after TLS negotiation"
         except (OSError, http.client.HTTPException) as exc:
             result.issue = f"HTTP request or preview failed after TLS negotiation ({type(exc).__name__})"
+        finally:
+            conn.close()
         return result
-    finally:
-        conn.close()
+    return Result(issue=last_transport_issue)
 
 
 def verdict(endpoint: Endpoint, expected: str, result: Result) -> tuple[str, str]:
@@ -159,26 +222,23 @@ def run(endpoints: list[Endpoint], contexts: dict[str, ssl.SSLContext], config: 
         print(f"\n[{index + 1}/{len(endpoints)}] {endpoint.name}", flush=True)
         print(f"Endpoint: GET {url.scheme}://{url.netloc}{url.path or '/'}", flush=True)
         try:
-            addresses = list(dict.fromkeys(
-                address[0] for _, _, _, _, address in socket.getaddrinfo(
-                    url.hostname, url.port or 443, type=socket.SOCK_STREAM
-                )
-            ))
-        except OSError:
+            addresses = resolve_addresses(url.hostname, url.port or 443)
+        except (OSError, subprocess.TimeoutExpired):
             addresses = []
         if addresses:
             print(f"Resolved addresses: {', '.join(addresses)}", flush=True)
         for offset, (key, (label, _)) in enumerate(VERSIONS.items(), 1):
             expected = endpoint.expected[key]
             emit("▶️", f"[{index * len(VERSIONS) + offset}/{total}] {label} | expected: {expected}")
-            result = probe(endpoint, contexts[key])
+            result = probe(endpoint, contexts[key], addresses)
             state, explanation = verdict(endpoint, expected, result)
             counts[state] += 1
             tls = f"{label}: {result.tls}" + (f" ({result.version})" if result.version else "")
+            connected = f" | connected: {result.address}" if result.address else ""
             http = "no response"
             if result.status is not None:
                 http = f"{result.status} {HTTP_PHRASES.get(result.status, '')}".rstrip()
-            emit(markers[state], f"{state.upper()} | {tls} | HTTP {http} | {explanation}")
+            emit(markers[state], f"{state.upper()} | {tls} | HTTP {http}{connected} | {explanation}")
             if result.issue:
                 print(f"   Detail: {result.issue}", flush=True)
             if result.preview is not None:

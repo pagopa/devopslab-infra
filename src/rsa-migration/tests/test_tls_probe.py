@@ -9,6 +9,9 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
+
+from tls_probe import resolve_addresses
 
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +32,25 @@ class HealthHandler(BaseHTTPRequestHandler):
 
 @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required for a local test certificate")
 class ProbeTests(unittest.TestCase):
+    def test_fresh_dns_precedes_stale_system_cache(self):
+        dig_result = mock.Mock(returncode=0, stdout="172.213.152.134\n")
+        system_result = [
+            (2, 1, 6, "", ("172.205.105.163", 443)),
+        ]
+        with (
+            mock.patch("tls_probe.shutil.which", return_value="/usr/bin/dig"),
+            mock.patch("tls_probe.subprocess.run", return_value=dig_result) as dig_run,
+            mock.patch("tls_probe.socket.getaddrinfo", return_value=system_result),
+        ):
+            addresses = resolve_addresses("api.devopslab.pagopa.it", 443)
+
+        self.assertEqual(addresses, ["172.213.152.134", "172.205.105.163"])
+        dig_run.assert_called_once_with(
+            ["/usr/bin/dig", "+short", "+time=2", "+tries=1",
+             "api.devopslab.pagopa.it", "A"],
+            check=False, capture_output=True, text=True, timeout=4,
+        )
+
     def setUp(self):
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
