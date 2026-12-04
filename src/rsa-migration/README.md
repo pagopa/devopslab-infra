@@ -96,6 +96,16 @@ Use the test matrix and service-specific notes in the [TLS PoC specification](..
 
 ## Run the HTTPS TLS checks
 
+Run the HTTPS report for the endpoints in `tests/endpoints.local.json` with:
+
+```sh
+./tests/run.sh
+```
+
+The report names each endpoint and shows separate TLS 1.2 and TLS 1.3 checks,
+including the expected and observed negotiation state, HTTP result, and final
+summary.
+
 From this directory, copy the [example configuration](tests/endpoints.example.json). Keep only endpoints that are deployed. Replace the example URLs using values you already have from the deployment outputs:
 
 | Endpoint | Output field | Path |

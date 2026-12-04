@@ -55,19 +55,25 @@ class ProbeTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.url = f"https://localhost:{server.server_port}"
 
-    def run_probe(self, path, *, trust=True, wrapper=False, tls12="reject", tls13="accept"):
+    def run_probe(
+        self, path, *, trust=True, wrapper=False, default_config=False,
+        tls12="reject", tls13="accept",
+    ):
         config = self.root / "local targets.json"
         config.write_text(json.dumps([{
             "name": "local health", "url": self.url + path,
             "tls12": tls12, "tls13": tls13, "health": True, "preview": True,
         }]), encoding="utf-8")
+        if default_config:
+            shutil.copy2(config, self.root / "endpoints.local.json")
         env = {"PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.defpath}", "HOME": str(self.root),
                "PYTHONIOENCODING": "utf-8"}
         if trust:
             env["SSL_CERT_FILE"] = str(self.cert)
         command = [str(self.root / "run.sh")] if wrapper else [sys.executable, str(HERE / "tls_probe.py")]
+        args = [] if wrapper and default_config else [str(config)]
         return subprocess.run(
-            [*command, str(config)], cwd=self.root, env=env,
+            [*command, *args], cwd=self.root, env=env,
             capture_output=True, text=True, timeout=15,
         )
 
@@ -75,16 +81,23 @@ class ProbeTests(unittest.TestCase):
         self.start_server()
         for name in ("run.sh", "tls_probe.py"):
             shutil.copy2(HERE / name, self.root / name)
-        first = self.run_probe("/health?discard=query-secret", wrapper=True)
+        first = self.run_probe("/health?discard=query-secret", wrapper=True, default_config=True)
         self.assertEqual(first.returncode, 0, first.stderr + first.stdout)
         self.assertIn("Creating .venv", first.stderr)
         second = self.run_probe("/health", wrapper=True)
         self.assertEqual(second.returncode, 0, second.stderr + second.stdout)
         self.assertNotIn("Creating .venv", second.stderr)
+        self.assertIn("TLS endpoint report", first.stdout)
+        self.assertIn("Configuration: endpoints.local.json", first.stdout)
+        self.assertIn("[1/1] local health", first.stdout)
+        self.assertIn(f"Endpoint: GET {self.url}/health", first.stdout)
+        self.assertIn("Resolved addresses:", first.stdout)
+        self.assertIn("TLS 1.2 | expected: reject", first.stdout)
+        self.assertIn("TLS 1.3 | expected: accept", first.stdout)
         self.assertIn("TLS 1.2: rejected", first.stdout)
         self.assertIn("TLS 1.3: negotiated", first.stdout)
         self.assertIn("HTTP 200 OK", first.stdout)
-        self.assertIn("✅ Then PASSED", first.stdout)
+        self.assertIn("✅ PASSED", first.stdout)
         self.assertIn("healthy", first.stdout)
         self.assertIn("truncated", first.stdout)
         self.assertNotIn("x" * 161, first.stdout)

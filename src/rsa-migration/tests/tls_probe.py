@@ -93,7 +93,7 @@ def probe(endpoint: Endpoint, context: ssl.SSLContext) -> Result:
                 return Result(tls="rejected", issue="peer sent a protocol-version alert")
             return Result(issue=f"TLS handshake failed ({exc.reason or 'no alert details'})")
         except TimeoutError:
-            return Result(issue="connection or TLS handshake timed out")
+            return Result(issue="TCP connection or TLS handshake timed out before protocol negotiation")
         except OSError as exc:
             return Result(issue=f"connection or TLS transport failed ({type(exc).__name__})")
 
@@ -146,16 +146,31 @@ def emit(marker: str, message: str, *, stream=sys.stdout) -> None:
     print(f"{marker} {message}" if marker else message, file=stream, flush=True)
 
 
-def run(endpoints: list[Endpoint], contexts: dict[str, ssl.SSLContext]) -> int:
+def run(endpoints: list[Endpoint], contexts: dict[str, ssl.SSLContext], config: Path) -> int:
     markers = {"passed": "✅", "failed": "❌", "inconclusive": "⚠️"}
     counts: Counter[str] = Counter()
     total = len(endpoints) * len(VERSIONS)
+    print("TLS endpoint report")
+    print(f"Configuration: {config.name}")
+    print(f"Endpoints: {len(endpoints)}")
+    print("Checks per endpoint: TLS 1.2 and TLS 1.3")
     for index, endpoint in enumerate(endpoints):
         url = endpoint.url
-        print(f"\nGiven {endpoint.name}: GET {url.scheme}://{url.netloc}{url.path or '/'}", flush=True)
+        print(f"\n[{index + 1}/{len(endpoints)}] {endpoint.name}", flush=True)
+        print(f"Endpoint: GET {url.scheme}://{url.netloc}{url.path or '/'}", flush=True)
+        try:
+            addresses = list(dict.fromkeys(
+                address[0] for _, _, _, _, address in socket.getaddrinfo(
+                    url.hostname, url.port or 443, type=socket.SOCK_STREAM
+                )
+            ))
+        except OSError:
+            addresses = []
+        if addresses:
+            print(f"Resolved addresses: {', '.join(addresses)}", flush=True)
         for offset, (key, (label, _)) in enumerate(VERSIONS.items(), 1):
             expected = endpoint.expected[key]
-            emit("▶️", f"[{index * len(VERSIONS) + offset}/{total}] When forcing {label} (expect: {expected})")
+            emit("▶️", f"[{index * len(VERSIONS) + offset}/{total}] {label} | expected: {expected}")
             result = probe(endpoint, contexts[key])
             state, explanation = verdict(endpoint, expected, result)
             counts[state] += 1
@@ -163,7 +178,7 @@ def run(endpoints: list[Endpoint], contexts: dict[str, ssl.SSLContext]) -> int:
             http = "no response"
             if result.status is not None:
                 http = f"{result.status} {HTTP_PHRASES.get(result.status, '')}".rstrip()
-            emit(markers[state], f"Then {state.upper()} | {tls} | HTTP {http} | {explanation}")
+            emit(markers[state], f"{state.upper()} | {tls} | HTTP {http} | {explanation}")
             if result.issue:
                 print(f"   Detail: {result.issue}", flush=True)
             if result.preview is not None:
@@ -190,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         emit("❌", f"Setup failed: {ascii(str(exc))}", stream=sys.stderr)
         return 2
-    return run(endpoints, contexts)
+    return run(endpoints, contexts, args.config)
 
 
 if __name__ == "__main__":
